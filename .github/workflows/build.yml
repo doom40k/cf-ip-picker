@@ -21,7 +21,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
 
-  build:
+  build-linux:
     name: Build (${{ matrix.artifact_name }})
     needs: test
     strategy:
@@ -31,33 +31,20 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
             artifact_name: cfst-ddns-linux-x86_64
-            apt_packages: musl-tools
             cc_env: CC_x86_64_unknown_linux_musl=musl-gcc
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             artifact_name: cfst-ddns-linux-aarch64
-            apt_packages: musl-tools
             cc_env: CC_aarch64_unknown_linux_musl=musl-gcc
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            artifact_name: cfst-ddns-macos-arm64
-            apt_packages: ""
-            cc_env: ""
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            artifact_name: cfst-ddns-macos-x86_64
-            apt_packages: ""
-            cc_env: ""
 
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Linux musl toolchain
-        if: matrix.apt_packages != ''
         run: |
           sudo apt-get update
-          sudo apt-get install -y ${{ matrix.apt_packages }}
+          sudo apt-get install -y musl-tools
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -69,9 +56,7 @@ jobs:
 
       - name: Build release binary
         run: |
-          if [ -n "${{ matrix.cc_env }}" ]; then
-            export "${{ matrix.cc_env }}"
-          fi
+          export "${{ matrix.cc_env }}"
           cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Package release archive
@@ -92,9 +77,60 @@ jobs:
             dist/${{ matrix.artifact_name }}/cfst-ddns
           retention-days: 30
 
+  build-macos:
+    name: Build (macOS arm64 & x86_64)
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-all
+
+      - name: Build release binaries
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+
+      - name: Package release archives
+        run: |
+          for pair in "aarch64-apple-darwin:cfst-ddns-macos-arm64" "x86_64-apple-darwin:cfst-ddns-macos-x86_64"; do
+            target="${pair%%:*}"
+            name="${pair#*:}"
+            mkdir -p "dist/${name}"
+            cp "target/${target}/release/cfst-ddns" "dist/${name}/"
+            chmod +x "dist/${name}/cfst-ddns"
+            cp .env.example README.md "dist/${name}/"
+            cp -R deploy "dist/${name}/"
+            tar -C dist -czf "${name}.tar.gz" "${name}"
+          done
+
+      - name: Upload macOS arm64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfst-ddns-macos-arm64
+          path: |
+            cfst-ddns-macos-arm64.tar.gz
+            dist/cfst-ddns-macos-arm64/cfst-ddns
+          retention-days: 30
+
+      - name: Upload macOS x86_64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfst-ddns-macos-x86_64
+          path: |
+            cfst-ddns-macos-x86_64.tar.gz
+            dist/cfst-ddns-macos-x86_64/cfst-ddns
+          retention-days: 30
+
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [build-linux, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
