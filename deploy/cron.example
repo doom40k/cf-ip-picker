@@ -1,0 +1,2 @@
+# Run cfst-ddns every day at 19:30 and 21:30
+30 19,21 * * * /opt/cfst-ddns/cfst-ddns --env /opt/cfst-ddns/.env >> /var/log/cfst-ddns.log 2>&1

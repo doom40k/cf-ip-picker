@@ -1,0 +1,14 @@
+[Unit]
+Description=CloudflareSpeedTest DDNS Updater (One-shot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cfst-ddns
+ExecStart=/opt/cfst-ddns/cfst-ddns --env /opt/cfst-ddns/.env
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

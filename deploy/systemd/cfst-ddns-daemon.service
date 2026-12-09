@@ -1,0 +1,16 @@
+[Unit]
+Description=CloudflareSpeedTest DDNS Updater (Daemon Mode)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cfst-ddns
+ExecStart=/opt/cfst-ddns/cfst-ddns --env /opt/cfst-ddns/.env --interval 7200
+Restart=on-failure
+RestartSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
