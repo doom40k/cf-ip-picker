@@ -1,6 +1,6 @@
 [package]
 name = "cfst-ddns"
-version = "0.1.0"
+version = "1.0.1"
 edition = "2021"
 description = "Run CloudflareSpeedTest and update Cloudflare DNS records automatically"
 
